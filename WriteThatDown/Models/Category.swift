@@ -36,12 +36,11 @@ enum Category: String, CaseIterable, Codable, Identifiable {
     }
 
     var color: Color {
-        switch self {
-        case .task: return .blue
-        case .idea: return .yellow
-        case .note: return .gray
-        case .question: return .purple
-        }
+        Theme.categoryColor(for: self)
+    }
+
+    var accentColor: Color {
+        Theme.categoryAccent(for: self)
     }
 
     var prompt: String {

@@ -9,6 +9,7 @@ struct ResultView: View {
     @State private var selectedItems: Set<UUID>
     @State private var editingItem: ParsedItem?
     @State private var showTranscription = false
+    @State private var appearAnimation = false
 
     init(
         items: [ParsedItem],
@@ -24,7 +25,7 @@ struct ResultView: View {
     }
 
     var body: some View {
-        VStack(spacing: 20) {
+        VStack(spacing: 24) {
             if items.isEmpty {
                 emptyState
             } else {
@@ -32,6 +33,13 @@ struct ResultView: View {
             }
 
             actionButtons
+        }
+        .opacity(appearAnimation ? 1 : 0)
+        .offset(y: appearAnimation ? 0 : 10)
+        .onAppear {
+            withAnimation(.easeOut(duration: 0.4)) {
+                appearAnimation = true
+            }
         }
         .sheet(item: $editingItem) { item in
             EditParsedItemView(item: item) { updatedItem in
@@ -41,30 +49,48 @@ struct ResultView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "doc.text.magnifyingglass")
-                .font(.system(size: 48))
-                .foregroundStyle(.secondary)
+        VStack(spacing: 16) {
+            ZStack {
+                Circle()
+                    .fill(Theme.surface0.opacity(0.5))
+                    .frame(width: 100, height: 100)
 
-            Text("No items detected")
-                .font(.headline)
+                Image(systemName: "doc.text.magnifyingglass")
+                    .font(.system(size: 40, weight: .light))
+                    .foregroundStyle(Theme.subtext0)
+            }
 
-            if !transcription.isEmpty {
-                Text("Transcription: \"\(transcription)\"")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
+            VStack(spacing: 8) {
+                Text("No items detected")
+                    .font(ThemeTypography.headline)
+                    .foregroundStyle(Theme.text)
+
+                if !transcription.isEmpty {
+                    Text("\"\(transcription)\"")
+                        .font(ThemeTypography.caption)
+                        .italic()
+                        .foregroundStyle(Theme.subtext0)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                }
             }
         }
-        .padding()
+        .themedCard(padding: 32, cornerRadius: Theme.cornerRadiusLarge)
     }
 
     private var itemsList: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 16) {
+            // Header
             HStack {
-                Text("\(items.count) item\(items.count == 1 ? "" : "s") found")
-                    .font(.headline)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("\(items.count) item\(items.count == 1 ? "" : "s") found")
+                        .font(ThemeTypography.headline)
+                        .foregroundStyle(Theme.peach)
+
+                    Text("\(selectedItems.count) selected")
+                        .font(ThemeTypography.caption)
+                        .foregroundStyle(Theme.subtext0)
+                }
 
                 Spacer()
 
@@ -72,62 +98,104 @@ struct ResultView: View {
                     showTranscription.toggle()
                 } label: {
                     Image(systemName: showTranscription ? "text.bubble.fill" : "text.bubble")
+                        .font(.system(size: 18))
+                        .foregroundStyle(Theme.blue)
+                        .padding(8)
+                        .background(
+                            Circle()
+                                .fill(Theme.blue.opacity(0.1))
+                        )
                 }
             }
-            .padding(.horizontal)
 
+            // Transcription (if shown)
             if showTranscription && !transcription.isEmpty {
                 Text(transcription)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding()
-                    .background(.ultraThinMaterial)
-                    .clipShape(RoundedRectangle(cornerRadius: 8))
-                    .padding(.horizontal)
+                    .font(ThemeTypography.caption)
+                    .foregroundStyle(Theme.subtext1)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: Theme.cornerRadiusSmall)
+                            .fill(Theme.mantle)
+                    )
             }
 
+            // Items list
             ScrollView {
-                LazyVStack(spacing: 8) {
-                    ForEach(items) { item in
+                LazyVStack(spacing: 10) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         ParsedItemRow(
                             item: item,
                             isSelected: selectedItems.contains(item.id),
                             onToggle: {
-                                toggleSelection(item.id)
+                                withAnimation(.spring(response: 0.3)) {
+                                    toggleSelection(item.id)
+                                }
                             },
                             onEdit: {
                                 editingItem = item
                             }
                         )
+                        .transition(.asymmetric(
+                            insertion: .opacity.combined(with: .offset(y: 10)),
+                            removal: .opacity
+                        ))
                     }
                 }
-                .padding(.horizontal)
             }
-            .frame(maxHeight: 300)
+            .frame(maxHeight: 280)
         }
+        .themedCard(padding: 20, cornerRadius: Theme.cornerRadiusLarge)
     }
 
     private var actionButtons: some View {
-        HStack(spacing: 16) {
-            Button(role: .destructive) {
+        HStack(spacing: 12) {
+            // Discard button
+            Button {
                 onDiscard()
             } label: {
-                Text("Discard")
-                    .frame(maxWidth: .infinity)
+                HStack(spacing: 6) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text("Discard")
+                        .font(ThemeTypography.headline)
+                }
+                .foregroundStyle(Theme.red)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 16)
+                .background(
+                    RoundedRectangle(cornerRadius: Theme.cornerRadiusMedium)
+                        .stroke(Theme.red, lineWidth: 2)
+                )
             }
-            .buttonStyle(.bordered)
 
+            // Save button
             Button {
                 let selected = items.filter { selectedItems.contains($0.id) }
                 onSave(selected)
             } label: {
-                Text("Save \(selectedItems.count)")
-                    .frame(maxWidth: .infinity)
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text("Save \(selectedItems.count)")
+                        .font(ThemeTypography.headline)
+                }
+                .foregroundStyle(.white)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 16)
+                .background(
+                    RoundedRectangle(cornerRadius: Theme.cornerRadiusMedium)
+                        .fill(selectedItems.isEmpty ? AnyShapeStyle(Theme.surface2) : AnyShapeStyle(LinearGradient(
+                            colors: [Theme.teal, Theme.green],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )))
+                )
+                .shadow(color: selectedItems.isEmpty ? .clear : Theme.teal.opacity(0.3), radius: 8, x: 0, y: 4)
             }
-            .buttonStyle(.borderedProminent)
             .disabled(selectedItems.isEmpty)
         }
-        .padding(.horizontal)
     }
 
     private func toggleSelection(_ id: UUID) {
@@ -139,6 +207,8 @@ struct ResultView: View {
     }
 }
 
+// MARK: - Parsed Item Row
+
 struct ParsedItemRow: View {
     let item: ParsedItem
     let isSelected: Bool
@@ -146,50 +216,92 @@ struct ParsedItemRow: View {
     let onEdit: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
+            // Selection indicator
             Button {
                 onToggle()
             } label: {
-                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(isSelected ? .blue : .secondary)
-                    .font(.title2)
+                ZStack {
+                    Circle()
+                        .stroke(isSelected ? item.category.color : Theme.surface2, lineWidth: 2)
+                        .frame(width: 26, height: 26)
+
+                    if isSelected {
+                        Circle()
+                            .fill(item.category.color)
+                            .frame(width: 18, height: 18)
+
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                }
             }
             .buttonStyle(.plain)
 
-            VStack(alignment: .leading, spacing: 4) {
+            // Content
+            VStack(alignment: .leading, spacing: 6) {
                 Text(item.text)
-                    .font(.body)
-                    .strikethrough(!isSelected, color: .secondary)
-                    .foregroundStyle(isSelected ? .primary : .secondary)
+                    .font(ThemeTypography.body)
+                    .foregroundStyle(isSelected ? Theme.text : Theme.subtext0)
+                    .strikethrough(!isSelected, color: Theme.overlay0)
+                    .lineLimit(2)
 
-                HStack(spacing: 8) {
-                    Label(item.category.displayName, systemImage: item.category.icon)
-                        .font(.caption)
-                        .foregroundStyle(item.category.color)
+                HStack(spacing: 10) {
+                    // Category badge
+                    HStack(spacing: 4) {
+                        Image(systemName: item.category.icon)
+                            .font(.system(size: 10, weight: .medium))
+                        Text(item.category.displayName)
+                            .font(ThemeTypography.caption2)
+                    }
+                    .foregroundStyle(item.category.color)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6)
+                            .fill(item.category.color.opacity(0.15))
+                    )
 
+                    // Confidence warning
                     if item.isLowConfidence {
-                        Label("Low confidence", systemImage: "exclamationmark.triangle")
-                            .font(.caption2)
-                            .foregroundStyle(.orange)
+                        HStack(spacing: 3) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .font(.system(size: 9))
+                            Text("Low confidence")
+                                .font(ThemeTypography.caption2)
+                        }
+                        .foregroundStyle(Theme.yellow)
                     }
                 }
             }
 
             Spacer()
 
+            // Edit button
             Button {
                 onEdit()
             } label: {
-                Image(systemName: "pencil.circle")
-                    .foregroundStyle(.secondary)
+                Image(systemName: "pencil")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Theme.blue)
+                    .padding(8)
+                    .background(
+                        Circle()
+                            .fill(Theme.blue.opacity(0.1))
+                    )
             }
             .buttonStyle(.plain)
         }
-        .padding()
-        .background(.ultraThinMaterial)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .padding(14)
+        .background(
+            RoundedRectangle(cornerRadius: Theme.cornerRadiusMedium)
+                .fill(isSelected ? Theme.surface0.opacity(0.8) : Theme.surface1.opacity(0.5))
+        )
     }
 }
+
+// MARK: - Edit Parsed Item View
 
 struct EditParsedItemView: View {
     @Environment(\.dismiss) private var dismiss
@@ -209,22 +321,50 @@ struct EditParsedItemView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Text") {
-                    TextField("Item text", text: $text, axis: .vertical)
-                        .lineLimit(3...6)
-                }
+            ZStack {
+                Theme.base.ignoresSafeArea()
 
-                Section("Category") {
-                    Picker("Category", selection: $category) {
-                        ForEach(Category.allCases) { cat in
-                            Label(cat.displayName, systemImage: cat.icon)
-                                .tag(cat)
+                VStack(spacing: 24) {
+                    // Text input
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Text")
+                            .font(ThemeTypography.caption)
+                            .foregroundStyle(Theme.subtext0)
+
+                        TextField("Item text", text: $text, axis: .vertical)
+                            .font(ThemeTypography.body)
+                            .foregroundStyle(Theme.text)
+                            .lineLimit(3...6)
+                            .padding(16)
+                            .background(
+                                RoundedRectangle(cornerRadius: Theme.cornerRadiusMedium)
+                                    .fill(Theme.surface0)
+                            )
+                    }
+
+                    // Category picker
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Category")
+                            .font(ThemeTypography.caption)
+                            .foregroundStyle(Theme.subtext0)
+
+                        HStack(spacing: 10) {
+                            ForEach(Category.allCases) { cat in
+                                CategoryButton(
+                                    category: cat,
+                                    isSelected: category == cat
+                                ) {
+                                    withAnimation(.spring(response: 0.3)) {
+                                        category = cat
+                                    }
+                                }
+                            }
                         }
                     }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
+
+                    Spacer()
                 }
+                .padding(24)
             }
             .navigationTitle("Edit Item")
             .navigationBarTitleDisplayMode(.inline)
@@ -233,6 +373,7 @@ struct EditParsedItemView: View {
                     Button("Cancel") {
                         dismiss()
                     }
+                    .foregroundStyle(Theme.subtext0)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {
@@ -245,23 +386,56 @@ struct EditParsedItemView: View {
                         onSave(updated)
                         dismiss()
                     }
+                    .fontWeight(.semibold)
+                    .foregroundStyle(Theme.teal)
                     .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }
         .presentationDetents([.medium])
+        .presentationBackground(Theme.base)
+    }
+}
+
+struct CategoryButton: View {
+    let category: Category
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 8) {
+                Image(systemName: category.icon)
+                    .font(.system(size: 20, weight: .medium))
+
+                Text(category.displayName)
+                    .font(ThemeTypography.caption2)
+            }
+            .foregroundStyle(isSelected ? .white : category.color)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+            .background(
+                RoundedRectangle(cornerRadius: Theme.cornerRadiusMedium)
+                    .fill(isSelected ? category.color : category.color.opacity(0.15))
+            )
+        }
+        .buttonStyle(.plain)
     }
 }
 
 #Preview {
-    ResultView(
-        items: [
-            ParsedItem(text: "Buy groceries", category: .task, confidence: 0.95),
-            ParsedItem(text: "What if we built a spaceship?", category: .idea, confidence: 0.8),
-            ParsedItem(text: "Meeting at 3pm", category: .note, confidence: 0.6)
-        ],
-        transcription: "I need to buy groceries. What if we built a spaceship? Also remember meeting at 3pm.",
-        onSave: { _ in },
-        onDiscard: { }
-    )
+    ZStack {
+        Theme.base.ignoresSafeArea()
+        ResultView(
+            items: [
+                ParsedItem(text: "Buy groceries", category: .task, confidence: 0.95),
+                ParsedItem(text: "What if we built a spaceship?", category: .idea, confidence: 0.8),
+                ParsedItem(text: "Meeting at 3pm", category: .note, confidence: 0.6)
+            ],
+            transcription: "I need to buy groceries. What if we built a spaceship? Also remember meeting at 3pm.",
+            onSave: { _ in },
+            onDiscard: { }
+        )
+        .padding()
+    }
 }

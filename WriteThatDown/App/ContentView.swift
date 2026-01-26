@@ -8,22 +8,23 @@ struct ContentView: View {
         TabView(selection: $selectedTab) {
             CaptureView()
                 .tabItem {
-                    Label("Capture", systemImage: "mic.circle")
+                    Label("Capture", systemImage: selectedTab == 0 ? "mic.circle.fill" : "mic.circle")
                 }
                 .tag(0)
 
             ItemListView()
                 .tabItem {
-                    Label("Items", systemImage: "list.bullet")
+                    Label("Items", systemImage: selectedTab == 1 ? "list.bullet.circle.fill" : "list.bullet.circle")
                 }
                 .tag(1)
 
             SettingsView()
                 .tabItem {
-                    Label("Settings", systemImage: "gear")
+                    Label("Settings", systemImage: selectedTab == 2 ? "gearshape.fill" : "gearshape")
                 }
                 .tag(2)
         }
+        .tint(Theme.red)
         .onReceive(NotificationCenter.default.publisher(for: .startCapture)) { _ in
             selectedTab = 0
             Task {
